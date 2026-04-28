@@ -326,7 +326,7 @@
               
               <div v-else class="comments-list">
                 <div 
-                  v-for="comment in comments" 
+                  v-for="comment in displayComments" 
                   :key="comment.id" 
                   class="comment-item"
                 >
@@ -335,6 +335,12 @@
                     <span class="comment-time">{{ formatCommentTime(comment.created_at) }}</span>
                   </div>
                   <p class="comment-content">{{ comment.content }}</p>
+                </div>
+                <div 
+                  v-if="hiddenCommentsCount > 0" 
+                  class="more-comments-hint"
+                >
+                  还有 {{ hiddenCommentsCount }} 条评论
                 </div>
               </div>
             </div>
@@ -368,6 +374,14 @@ const submittingComment = ref(false)
 
 const mapEntries = computed(() => {
   return entries.value.filter(e => e.latitude && e.longitude)
+})
+
+const displayComments = computed(() => {
+  return comments.value.slice(0, 20)
+})
+
+const hiddenCommentsCount = computed(() => {
+  return Math.max(0, comments.value.length - 20)
 })
 
 const blockPositions = [
@@ -628,5 +642,15 @@ onMounted(() => {
 .empty-comments {
   text-align: center;
   padding: 20px;
+}
+
+.more-comments-hint {
+  text-align: center;
+  padding: 15px;
+  color: #888;
+  font-size: 13px;
+  background: rgba(102, 126, 234, 0.05);
+  border-radius: 8px;
+  margin-top: 10px;
 }
 </style>

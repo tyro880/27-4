@@ -40,17 +40,17 @@ router.get('/', authenticateToken, requireAdmin, async (req, res) => {
     const params = [];
 
     if (status) {
-      whereClause += ` AND e.status = ?`;
+      whereClause += ` AND status = ?`;
       params.push(status);
     }
 
     if (type) {
-      whereClause += ` AND e.type = ?`;
+      whereClause += ` AND type = ?`;
       params.push(type);
     }
 
     if (userId) {
-      whereClause += ` AND e.user_id = ?`;
+      whereClause += ` AND user_id = ?`;
       params.push(parseInt(userId));
     }
 
@@ -59,7 +59,7 @@ router.get('/', authenticateToken, requireAdmin, async (req, res) => {
               (SELECT COUNT(*) FROM comments c WHERE c.entry_id = e.id) as comment_count
        FROM entries e 
        LEFT JOIN users u ON e.user_id = u.id 
-       WHERE ${whereClause}
+       WHERE ${whereClause.replace(/status = \?/g, 'e.status = ?').replace(/type = \?/g, 'e.type = ?').replace(/user_id = \?/g, 'e.user_id = ?')}
        ORDER BY e.created_at DESC 
        LIMIT ? OFFSET ?`,
       [...params, parseInt(limit), parseInt(offset)]

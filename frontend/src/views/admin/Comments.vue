@@ -94,7 +94,7 @@
               <button 
                 class="btn btn-danger" 
                 style="padding: 5px 10px; font-size: 13px;" 
-                @click="deleteComment(comment)"
+                @click="showDeleteModal(comment)"
               >
                 删除
               </button>
@@ -107,6 +107,70 @@
         <button @click="prevPage" :disabled="page <= 1">上一页</button>
         <span style="padding: 8px 15px;">{{ page }} / {{ totalPages }}</span>
         <button @click="nextPage" :disabled="page >= totalPages">下一页</button>
+      </div>
+    </div>
+    
+    <div v-if="deleteModalVisible" class="modal-overlay" @click.self="cancelDelete">
+      <div class="modal-content delete-modal">
+        <div class="modal-header" style="border-bottom: 1px solid #eee; padding-bottom: 15px; margin-bottom: 20px;">
+          <h3 style="margin: 0; color: #333; font-size: 18px;">删除评论</h3>
+        </div>
+        
+        <div v-if="commentToDelete" class="modal-body">
+          <div style="margin-bottom: 15px;">
+            <div style="display: flex; gap: 20px; margin-bottom: 12px; flex-wrap: wrap;">
+              <div>
+                <span style="color: #888; font-size: 13px;">风物名称</span>
+                <div style="font-weight: 500; margin-top: 4px;">
+                  {{ commentToDelete.entry_name || '未知风物' }}
+                </div>
+              </div>
+              <div>
+                <span style="color: #888; font-size: 13px;">评论者</span>
+                <div style="font-weight: 500; color: #667eea; margin-top: 4px;">
+                  {{ commentToDelete.nickname }}
+                </div>
+              </div>
+              <div>
+                <span style="color: #888; font-size: 13px;">评论时间</span>
+                <div style="font-weight: 500; margin-top: 4px;">
+                  {{ formatDate(commentToDelete.created_at) }}
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div style="background: #f9f9f9; border: 1px solid #eee; border-radius: 8px; padding: 15px;">
+            <div style="color: #888; font-size: 13px; margin-bottom: 8px;">评论内容</div>
+            <div style="color: #555; line-height: 1.6; white-space: pre-wrap; word-break: break-all;">
+              {{ commentToDelete.content }}
+            </div>
+          </div>
+          
+          <div style="margin-top: 20px; padding: 12px; background: #fff5f5; border: 1px solid #fecaca; border-radius: 8px;">
+            <p style="margin: 0; color: #dc2626; font-size: 14px;">
+              ⚠️ 此操作不可撤销，确定要删除这条评论吗？
+            </p>
+          </div>
+        </div>
+        
+        <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 25px; padding-top: 15px; border-top: 1px solid #eee;">
+          <button 
+            class="btn btn-secondary" 
+            @click="cancelDelete"
+            style="padding: 10px 20px;"
+          >
+            取消
+          </button>
+          <button 
+            class="btn btn-danger" 
+            @click="confirmDelete"
+            :disabled="deleting"
+            style="padding: 10px 20px;"
+          >
+            {{ deleting ? '删除中...' : '确定删除' }}
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -124,6 +188,10 @@ const totalPages = ref(1)
 const pagination = ref({ total: 0 })
 const searchKeyword = ref('')
 const expandedComments = ref([])
+
+const deleteModalVisible = ref(false)
+const commentToDelete = ref(null)
+const deleting = ref(false)
 
 const loadComments = async () => {
   loading.value = true
@@ -164,16 +232,29 @@ const toggleExpand = (id) => {
   }
 }
 
-const deleteComment = async (comment) => {
-  if (!confirm(`确定要删除 "${comment.nickname}" 的这条评论吗？\n\n"${comment.content.length > 50 ? comment.content.substring(0, 50) + '...' : comment.content}"`)) {
-    return
-  }
+const showDeleteModal = (comment) => {
+  commentToDelete.value = comment
+  deleteModalVisible.value = true
+}
+
+const cancelDelete = () => {
+  deleteModalVisible.value = false
+  commentToDelete.value = null
+}
+
+const confirmDelete = async () => {
+  if (!commentToDelete.value) return
   
+  deleting.value = true
   try {
-    await commentsApi.delete(comment.id)
+    await commentsApi.delete(commentToDelete.value.id)
+    deleteModalVisible.value = false
+    commentToDelete.value = null
     loadComments()
   } catch (err) {
     alert(err.response?.data?.error || '删除失败')
+  } finally {
+    deleting.value = false
   }
 }
 
@@ -209,3 +290,45 @@ onMounted(() => {
   loadComments()
 })
 </script>
+
+<style scoped>
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modal-content {
+  background: white;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 550px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+  padding: 25px;
+}
+
+.delete-modal {
+  animation: modalSlideIn 0.2s ease-out;
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+</style>
