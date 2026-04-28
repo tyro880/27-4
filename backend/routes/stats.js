@@ -38,6 +38,28 @@ router.get('/dashboard', authenticateToken, requireAdmin, async (req, res) => {
     const rejectedResult = await getAsync(`SELECT COUNT(*) as rejected FROM entries WHERE status = 'rejected'`);
     stats.rejected = rejectedResult.rejected;
 
+    const commentsThisWeekResult = await getAsync(`
+      SELECT COUNT(*) as count 
+      FROM comments 
+      WHERE date(created_at) >= date('now', '-7 days')
+    `);
+    stats.commentsThisWeek = commentsThisWeekResult.count;
+
+    const topEntriesResult = await queryAsync(`
+      SELECT 
+        e.id,
+        e.name,
+        e.type,
+        COUNT(c.id) as comment_count
+      FROM entries e
+      LEFT JOIN comments c ON e.id = c.entry_id
+      WHERE e.status = 'approved'
+      GROUP BY e.id
+      ORDER BY comment_count DESC, e.created_at DESC
+      LIMIT 5
+    `);
+    stats.topEntries = topEntriesResult;
+
     const typeResult = await queryAsync(`SELECT type, COUNT(*) as count FROM entries GROUP BY type`);
     stats.byType = typeResult.reduce((acc, item) => {
       acc[item.type] = item.count;
@@ -88,12 +110,14 @@ router.get('/public', async (req, res) => {
         e.latitude,
         e.longitude,
         e.photo_base64,
+        e.is_featured,
         e.created_at,
-        u.username as author_name
+        u.username as author_name,
+        (SELECT COUNT(*) FROM comments c WHERE c.entry_id = e.id) as comment_count
       FROM entries e
       LEFT JOIN users u ON e.user_id = u.id
       WHERE e.status = 'approved'
-      ORDER BY e.created_at DESC
+      ORDER BY e.is_featured DESC, e.created_at DESC
     `);
 
     const stats = {

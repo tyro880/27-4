@@ -12,9 +12,37 @@ if (!fs.existsSync(dbDir)) {
 
 const db = new sqlite3.Database(dbPath);
 
+const addColumnIfNotExists = (tableName, columnName, columnDef) => {
+  return new Promise((resolve) => {
+    db.all(`PRAGMA table_info(${tableName})`, [], (err, columns) => {
+      if (err) {
+        console.error(`检查表 ${tableName} 结构时出错:`, err);
+        resolve(false);
+        return;
+      }
+      
+      const exists = columns.some(col => col.name === columnName);
+      if (exists) {
+        resolve(false);
+        return;
+      }
+      
+      db.run(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnDef}`, [], (err) => {
+        if (err) {
+          console.error(`添加列 ${columnName} 到 ${tableName} 失败:`, err);
+          resolve(false);
+        } else {
+          console.log(`已添加列 ${columnName} 到 ${tableName}`);
+          resolve(true);
+        }
+      });
+    });
+  });
+};
+
 const initDatabase = () => {
   return new Promise((resolve, reject) => {
-    db.serialize(() => {
+    db.serialize(async () => {
       db.run(`CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         username TEXT UNIQUE NOT NULL,
@@ -35,10 +63,22 @@ const initDatabase = () => {
         photo_base64 TEXT,
         status TEXT DEFAULT 'pending',
         review_comment TEXT,
+        is_featured INTEGER DEFAULT 0,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         reviewed_at DATETIME,
         FOREIGN KEY (user_id) REFERENCES users (id)
       )`);
+
+      db.run(`CREATE TABLE IF NOT EXISTS comments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        entry_id INTEGER NOT NULL,
+        nickname TEXT NOT NULL,
+        content TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (entry_id) REFERENCES entries (id)
+      )`);
+
+      await addColumnIfNotExists('entries', 'is_featured', 'INTEGER DEFAULT 0');
 
       const checkUserQuery = "SELECT id FROM users WHERE username IN ('collector1', 'admin1')";
       db.all(checkUserQuery, [], (err, rows) => {

@@ -7,6 +7,7 @@ const authRoutes = require('./routes/auth');
 const entryRoutes = require('./routes/entries');
 const adminRoutes = require('./routes/admin');
 const statsRoutes = require('./routes/stats');
+const commentsRoutes = require('./routes/comments');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -18,6 +19,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/entries', entryRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/comments', commentsRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: '老街风物采集平台 API 服务运行中' });

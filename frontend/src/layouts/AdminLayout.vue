@@ -18,6 +18,9 @@
         <router-link to="/admin/entries" :class="{ active: $route.path.startsWith('/admin/entries') }">
           📋 风物列表
         </router-link>
+        <router-link to="/admin/comments" :class="{ active: $route.path === '/admin/comments' }">
+          💬 评论管理
+        </router-link>
         <router-link to="/">
           🏠 展示墙
         </router-link>

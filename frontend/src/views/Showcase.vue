@@ -118,7 +118,7 @@
                 :cx="getEntryPosition(entry).x"
                 :cy="getEntryPosition(entry).y"
                 :r="20"
-                :fill="getEntryColor(entry.type)"
+                :fill="entry.is_featured ? '#d4af37' : getEntryColor(entry.type)"
                 stroke="white"
                 stroke-width="3"
                 :class="'map-point-svg clickable'"
@@ -134,7 +134,7 @@
                 class="clickable"
                 @click="selectEntry(entry)"
               >
-                {{ index + 1 }}
+                {{ entry.is_featured ? '★' : index + 1 }}
               </text>
               <text 
                 :x="getEntryPosition(entry).x"
@@ -206,8 +206,12 @@
           v-for="entry in entries" 
           :key="entry.id"
           class="showcase-card"
+          :class="{ 'featured-card': entry.is_featured }"
           @click="showEntryDetail(entry)"
         >
+          <div v-if="entry.is_featured" class="featured-badge">
+            ★ 精选
+          </div>
           <img 
             v-if="entry.photo_base64" 
             :src="entry.photo_base64" 
@@ -218,7 +222,12 @@
           </div>
           
           <div class="showcase-content">
-            <h3 class="showcase-title">{{ entry.name }}</h3>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <h3 class="showcase-title">{{ entry.name }}</h3>
+              <span v-if="entry.comment_count > 0" class="comment-count-badge">
+                💬 {{ entry.comment_count }}
+              </span>
+            </div>
             
             <div class="showcase-meta">
               <span :class="['type-badge', 'type-' + entry.type]">
@@ -239,32 +248,95 @@
       </div>
       
       <div v-if="selectedEntry && viewMode === 'grid'" class="detail-modal" @click.self="selectedEntry = null">
-        <div class="modal-content">
+        <div class="modal-content" style="max-width: 700px;">
           <div class="modal-header">
-            <h3>{{ selectedEntry.name }}</h3>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <h3>{{ selectedEntry.name }}</h3>
+              <span v-if="selectedEntry.is_featured" class="featured-badge-small">★ 精选</span>
+            </div>
             <button class="close-btn" @click="selectedEntry = null">×</button>
           </div>
-          <div class="modal-body">
+          <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
             <img 
               v-if="selectedEntry.photo_base64" 
               :src="selectedEntry.photo_base64" 
               style="width: 100%; max-height: 300px; object-fit: contain; border-radius: 8px; margin-bottom: 15px; background: #f5f5f5;"
             />
             
-            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+            <div style="display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
               <span :class="['type-badge', 'type-' + selectedEntry.type]">
                 {{ getTypeName(selectedEntry.type) }}
               </span>
               <span v-if="selectedEntry.location">📍 {{ selectedEntry.location }}</span>
+              <span>👤 {{ selectedEntry.author_name || '未知' }}</span>
+              <span>💬 {{ selectedEntry.comment_count || 0 }} 条评论</span>
             </div>
             
-            <div class="entry-section" style="margin: 0;">
+            <div class="entry-section" style="margin: 0 0 20px 0;">
               <h4 style="font-size: 14px; margin-bottom: 8px;">描述</h4>
               <p style="color: #666; line-height: 1.6;">{{ selectedEntry.description || '暂无描述' }}</p>
             </div>
             
             <div v-if="selectedEntry.latitude && selectedEntry.longitude" style="margin-top: 15px; padding: 10px; background: #f5f5f5; border-radius: 6px; font-size: 14px;">
               🗺️ 坐标: {{ selectedEntry.latitude }}, {{ selectedEntry.longitude }}
+            </div>
+            
+            <div class="comments-section" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #eee;">
+              <h4 style="font-size: 16px; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;">
+                💬 评论 ({{ comments.length }})
+              </h4>
+              
+              <div class="comment-form" style="background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                  <input 
+                    v-model="newComment.nickname"
+                    type="text" 
+                    placeholder="您的昵称（最多20字）"
+                    style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px;"
+                    maxlength="20"
+                  />
+                </div>
+                <div style="display: flex; gap: 10px; align-items: flex-end;">
+                  <textarea 
+                    v-model="newComment.content"
+                    placeholder="写下您的评论...（最多500字）"
+                    style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; min-height: 60px; resize: vertical;"
+                    maxlength="500"
+                    @keyup.enter.ctrl="submitComment"
+                  ></textarea>
+                  <button 
+                    class="btn btn-primary"
+                    @click="submitComment"
+                    :disabled="submittingComment"
+                    style="padding: 10px 20px;"
+                  >
+                    {{ submittingComment ? '提交中...' : '提交' }}
+                  </button>
+                </div>
+                <p style="font-size: 12px; color: #888; margin-top: 8px;">💡 按 Ctrl+Enter 快速提交评论</p>
+              </div>
+              
+              <div v-if="commentsLoading" style="text-align: center; padding: 20px; color: #888;">
+                加载评论中...
+              </div>
+              
+              <div v-else-if="comments.length === 0" class="empty-comments">
+                <p style="color: #888; text-align: center; padding: 20px;">暂无评论，快来抢沙发吧！</p>
+              </div>
+              
+              <div v-else class="comments-list">
+                <div 
+                  v-for="comment in comments" 
+                  :key="comment.id" 
+                  class="comment-item"
+                >
+                  <div class="comment-header">
+                    <span class="comment-nickname">{{ comment.nickname }}</span>
+                    <span class="comment-time">{{ formatCommentTime(comment.created_at) }}</span>
+                  </div>
+                  <p class="comment-content">{{ comment.content }}</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -274,9 +346,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { statsApi } from '../services/api'
+import { statsApi, commentsApi } from '../services/api'
 
 const router = useRouter()
 const entries = ref([])
@@ -285,6 +357,14 @@ const loading = ref(true)
 const viewMode = ref('grid')
 const selectedEntry = ref(null)
 const tooltipPos = ref({ x: 0, y: 0 })
+
+const comments = ref([])
+const commentsLoading = ref(false)
+const newComment = ref({
+  nickname: '',
+  content: ''
+})
+const submittingComment = ref(false)
 
 const mapEntries = computed(() => {
   return entries.value.filter(e => e.latitude && e.longitude)
@@ -343,8 +423,85 @@ const selectEntry = (entry) => {
   }
 }
 
+const loadComments = async (entryId) => {
+  commentsLoading.value = true
+  try {
+    const response = await commentsApi.getByEntry(entryId)
+    comments.value = response.data
+  } catch (err) {
+    console.error('加载评论失败:', err)
+  } finally {
+    commentsLoading.value = false
+  }
+}
+
 const showEntryDetail = (entry) => {
   selectedEntry.value = entry
+  newComment.value = { nickname: '', content: '' }
+  loadComments(entry.id)
+}
+
+watch(selectedEntry, (newVal) => {
+  if (newVal) {
+    loadComments(newVal.id)
+  } else {
+    comments.value = []
+  }
+})
+
+const submitComment = async () => {
+  if (!newComment.value.nickname.trim()) {
+    alert('请输入您的昵称')
+    return
+  }
+  if (!newComment.value.content.trim()) {
+    alert('请输入评论内容')
+    return
+  }
+  
+  submittingComment.value = true
+  try {
+    await commentsApi.submit(selectedEntry.value.id, {
+      nickname: newComment.value.nickname.trim(),
+      content: newComment.value.content.trim()
+    })
+    
+    newComment.value.content = ''
+    await loadComments(selectedEntry.value.id)
+    
+    if (entries.value) {
+      const entry = entries.value.find(e => e.id === selectedEntry.value.id)
+      if (entry) {
+        entry.comment_count = (entry.comment_count || 0) + 1
+      }
+    }
+  } catch (err) {
+    alert(err.response?.data?.error || '提交评论失败')
+  } finally {
+    submittingComment.value = false
+  }
+}
+
+const formatCommentTime = (dateStr) => {
+  const date = new Date(dateStr)
+  const now = new Date()
+  const diff = now - date
+  
+  const minute = 60 * 1000
+  const hour = 60 * minute
+  const day = 24 * hour
+  
+  if (diff < minute) {
+    return '刚刚'
+  } else if (diff < hour) {
+    return `${Math.floor(diff / minute)}分钟前`
+  } else if (diff < day) {
+    return `${Math.floor(diff / hour)}小时前`
+  } else if (diff < 7 * day) {
+    return `${Math.floor(diff / day)}天前`
+  } else {
+    return date.toLocaleDateString('zh-CN')
+  }
 }
 
 const goToLogin = () => {
@@ -390,5 +547,86 @@ onMounted(() => {
 
 .map-point-svg:hover {
   r: 24;
+}
+
+.featured-card {
+  position: relative;
+  border: 2px solid #d4af37 !important;
+  box-shadow: 0 4px 15px rgba(212, 175, 55, 0.3);
+}
+
+.featured-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: linear-gradient(135deg, #d4af37, #f4d03f);
+  color: #fff;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: bold;
+  z-index: 10;
+  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.4);
+}
+
+.featured-badge-small {
+  background: linear-gradient(135deg, #d4af37, #f4d03f);
+  color: #fff;
+  padding: 2px 10px;
+  border-radius: 15px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.comment-count-badge {
+  background: #667eea;
+  color: white;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.comments-section {
+  background: #fafafa;
+  border-radius: 8px;
+  padding: 15px;
+}
+
+.comment-item {
+  background: white;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 10px;
+  border-left: 3px solid #667eea;
+}
+
+.comment-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.comment-nickname {
+  font-weight: bold;
+  color: #333;
+}
+
+.comment-time {
+  font-size: 12px;
+  color: #999;
+}
+
+.comment-content {
+  margin: 0;
+  color: #555;
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+.empty-comments {
+  text-align: center;
+  padding: 20px;
 }
 </style>

@@ -71,6 +71,11 @@ const routes = [
         path: 'entries/:id',
         name: 'AdminEntryDetail',
         component: () => import('../views/admin/EntryDetail.vue')
+      },
+      {
+        path: 'comments',
+        name: 'Comments',
+        component: () => import('../views/admin/Comments.vue')
       }
     ]
   }

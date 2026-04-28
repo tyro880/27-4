@@ -25,11 +25,21 @@
           <div class="label">已驳回</div>
           <div class="value" style="color: #ef4444;">{{ stats.rejected || 0 }}</div>
         </div>
+        <div class="stat-card">
+          <div class="label">本周新增评论</div>
+          <div class="value" style="color: #8b5cf6;">{{ stats.commentsThisWeek || 0 }}</div>
+        </div>
       </div>
       
       <div class="chart-container">
         <h3>各类别统计</h3>
         <canvas ref="typeChart" style="max-height: 300px;"></canvas>
+      </div>
+      
+      <div class="chart-container">
+        <h3>最受欢迎风物 TOP5</h3>
+        <p style="color: #888; font-size: 13px; margin-bottom: 15px;">按评论数排序</p>
+        <canvas ref="topEntriesChart" style="max-height: 300px;"></canvas>
       </div>
       
       <div class="chart-container">
@@ -76,6 +86,7 @@ const loading = ref(true)
 const stats = ref({})
 const typeChart = ref(null)
 const dailyChart = ref(null)
+const topEntriesChart = ref(null)
 const chartInstances = []
 
 const getLast7Days = () => {
@@ -102,6 +113,7 @@ const loadStats = async () => {
     
     setTimeout(() => {
       renderTypeChart()
+      renderTopEntriesChart()
       renderDailyChart()
     }, 100)
   } catch (err) {
@@ -132,6 +144,77 @@ const renderTypeChart = () => {
       plugins: {
         legend: {
           position: 'bottom'
+        }
+      }
+    }
+  })
+  chartInstances.push(chart)
+}
+
+const renderTopEntriesChart = () => {
+  if (!topEntriesChart.value) return
+  
+  const ctx = topEntriesChart.value.getContext('2d')
+  const topEntries = stats.value.topEntries || []
+  
+  if (topEntries.length === 0) {
+    return
+  }
+  
+  const labels = topEntries.map(e => e.name.length > 10 ? e.name.substring(0, 10) + '...' : e.name)
+  const data = topEntries.map(e => e.comment_count)
+  const colors = topEntries.map((_, index) => {
+    const baseColors = ['#667eea', '#8b5cf6', '#a855f7', '#c084fc', '#d8b4fe']
+    return baseColors[index % baseColors.length]
+  })
+  
+  const chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels.reverse(),
+      datasets: [{
+        label: '评论数',
+        data: data.reverse(),
+        backgroundColor: colors.reverse(),
+        borderRadius: 4,
+        barThickness: 30
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false
+        },
+        tooltip: {
+          callbacks: {
+            title: (items) => {
+              const idx = items[0].dataIndex
+              const originalIdx = topEntries.length - 1 - idx
+              return topEntries[originalIdx]?.name || ''
+            },
+            label: (item) => {
+              return `评论数: ${item.raw}`
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: {
+            stepSize: 1,
+            precision: 0
+          }
+        },
+        y: {
+          ticks: {
+            font: {
+              size: 12
+            }
+          }
         }
       }
     }

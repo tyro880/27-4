@@ -48,6 +48,8 @@
             <th>名称</th>
             <th>类型</th>
             <th>状态</th>
+            <th>评论数</th>
+            <th>精选</th>
             <th>提交人</th>
             <th>提交时间</th>
             <th>操作</th>
@@ -57,7 +59,12 @@
           <template v-for="entry in entries" :key="entry.id">
             <tr :class="{ 'review-row': expandedRow === entry.id }">
               <td>{{ entry.id }}</td>
-              <td>{{ entry.name }}</td>
+              <td>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  {{ entry.name }}
+                  <span v-if="entry.is_featured" class="featured-badge-small">★</span>
+                </div>
+              </td>
               <td>
                 <span :class="['type-badge', 'type-' + entry.type]">
                   {{ getTypeName(entry.type) }}
@@ -68,13 +75,22 @@
                   {{ getStatusName(entry.status) }}
                 </span>
               </td>
+              <td>
+                <span :style="{ color: entry.comment_count > 0 ? '#667eea' : '#999' }">
+                  💬 {{ entry.comment_count || 0 }}
+                </span>
+              </td>
+              <td>
+                <span v-if="entry.is_featured" style="color: #d4af37; font-weight: bold;">★ 精选</span>
+                <span v-else style="color: #999;">—</span>
+              </td>
               <td>{{ entry.author_name }}</td>
               <td>{{ formatDate(entry.created_at) }}</td>
               <td>
-                <div style="display: flex; gap: 8px; align-items: center;">
+                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                   <button 
                     class="btn btn-secondary" 
-                    style="padding: 6px 12px; font-size: 14px;" 
+                    style="padding: 5px 10px; font-size: 13px;" 
                     @click="goToDetail(entry.id)"
                   >
                     详情
@@ -83,17 +99,36 @@
                   <template v-if="entry.status === 'pending'">
                     <button 
                       class="btn btn-success" 
-                      style="padding: 6px 12px; font-size: 14px;" 
+                      style="padding: 5px 10px; font-size: 13px;" 
                       @click="quickApprove(entry.id)"
                     >
                       通过
                     </button>
                     <button 
                       class="btn btn-danger" 
-                      style="padding: 6px 12px; font-size: 14px;" 
+                      style="padding: 5px 10px; font-size: 13px;" 
                       @click="toggleRejectPanel(entry.id)"
                     >
                       驳回
+                    </button>
+                  </template>
+                  
+                  <template v-if="entry.status === 'approved'">
+                    <button 
+                      v-if="!entry.is_featured"
+                      class="btn btn-warning" 
+                      style="padding: 5px 10px; font-size: 13px;" 
+                      @click="toggleFeatured(entry, true)"
+                    >
+                      设精选
+                    </button>
+                    <button 
+                      v-else
+                      class="btn btn-secondary" 
+                      style="padding: 5px 10px; font-size: 13px;" 
+                      @click="toggleFeatured(entry, false)"
+                    >
+                      取消精选
                     </button>
                   </template>
                 </div>
@@ -101,7 +136,7 @@
             </tr>
             
             <tr v-if="expandedRow === entry.id" class="review-expand-row">
-              <td colspan="7">
+              <td colspan="9">
                 <div class="review-panel">
                   <div style="display: flex; align-items: flex-start; gap: 15px;">
                     <div style="flex: 1;">
@@ -239,6 +274,21 @@ const confirmReject = async (id) => {
   }
 }
 
+const toggleFeatured = async (entry, isFeatured) => {
+  const action = isFeatured ? '设为本期精选' : '取消精选'
+  if (!confirm(`确定要${action}吗？`)) return
+  
+  try {
+    await adminApi.setFeatured(entry.id, isFeatured)
+    entry.is_featured = isFeatured ? 1 : 0
+    if (isFeatured) {
+      alert('已设为本期精选，该风物将在展示墙最前面显示')
+    }
+  } catch (err) {
+    alert(err.response?.data?.error || '操作失败')
+  }
+}
+
 const getTypeName = (type) => {
   const names = { craft: '老手艺', shop: '老店铺', building: '老建筑' }
   return names[type] || type
@@ -286,5 +336,14 @@ onMounted(() => {
 .review-panel {
   padding: 20px;
   border-top: 1px dashed #f5c842;
+}
+
+.featured-badge-small {
+  background: linear-gradient(135deg, #d4af37, #f4d03f);
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: bold;
 }
 </style>

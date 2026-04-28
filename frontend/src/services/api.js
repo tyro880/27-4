@@ -49,7 +49,15 @@ export const entryApi = {
 
 export const adminApi = {
   getEntries: (params) => api.get('/admin', { params }),
-  review: (id, data) => api.post(`/admin/${id}/review`, data)
+  review: (id, data) => api.post(`/admin/${id}/review`, data),
+  setFeatured: (id, isFeatured) => api.post(`/admin/${id}/feature`, { is_featured: isFeatured })
+}
+
+export const commentsApi = {
+  getByEntry: (entryId) => api.get(`/comments/entry/${entryId}`),
+  submit: (entryId, data) => api.post(`/comments/entry/${entryId}`, data),
+  getAll: (params) => api.get('/comments', { params }),
+  delete: (id) => api.delete(`/comments/${id}`)
 }
 
 export const statsApi = {
