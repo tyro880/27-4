@@ -305,13 +305,18 @@ const blockPositions = [
   { name: '三', x: 710, y: 430 },
 ]
 
+const pseudoRandom = (seed) => {
+  const x = Math.sin(seed * 12345.6789) * 10000
+  return x - Math.floor(x)
+}
+
 const getEntryPosition = (entry) => {
   const nameChar = entry.name.charAt(0)
   const hash = nameChar.charCodeAt(0) % 12
   const basePos = blockPositions[hash]
   
-  const offsetX = (entry.id % 3 - 1) * 25 + (Math.random() - 0.5) * 10
-  const offsetY = ((entry.id + 1) % 3 - 1) * 20 + (Math.random() - 0.5) * 10
+  const offsetX = (entry.id % 3 - 1) * 25 + (pseudoRandom(entry.id) - 0.5) * 10
+  const offsetY = ((entry.id + 1) % 3 - 1) * 20 + (pseudoRandom(entry.id * 2) - 0.5) * 10
   
   return {
     x: basePos.x + offsetX,

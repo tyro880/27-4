@@ -55,17 +55,6 @@ router.get('/dashboard', authenticateToken, requireAdmin, async (req, res) => {
     `);
     stats.daily = dailyResult;
 
-    const monthlyResult = await queryAsync(`
-      SELECT 
-        strftime('%Y-%m', created_at) as month,
-        COUNT(*) as count
-      FROM entries
-      GROUP BY strftime('%Y-%m', created_at)
-      ORDER BY month DESC
-      LIMIT 12
-    `);
-    stats.monthly = monthlyResult;
-
     const userStats = await queryAsync(`
       SELECT 
         u.id,
