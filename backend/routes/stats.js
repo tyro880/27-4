@@ -4,98 +4,108 @@ const { authenticateToken, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 
-router.get('/dashboard', authenticateToken, requireAdmin, (req, res) => {
-  const stats = {};
-
-  db.get(`SELECT COUNT(*) as total FROM entries`, [], (err, totalResult) => {
-    if (err) {
-      return res.status(500).json({ error: '获取统计数据失败' });
-    }
-    stats.total = totalResult.total;
-
-    db.get(`SELECT COUNT(*) as pending FROM entries WHERE status = 'pending'`, [], (err, pendingResult) => {
-      if (err) {
-        return res.status(500).json({ error: '获取统计数据失败' });
-      }
-      stats.pending = pendingResult.pending;
-
-      db.get(`SELECT COUNT(*) as approved FROM entries WHERE status = 'approved'`, [], (err, approvedResult) => {
-        if (err) {
-          return res.status(500).json({ error: '获取统计数据失败' });
-        }
-        stats.approved = approvedResult.approved;
-
-        db.get(`SELECT COUNT(*) as rejected FROM entries WHERE status = 'rejected'`, [], (err, rejectedResult) => {
-          if (err) {
-            return res.status(500).json({ error: '获取统计数据失败' });
-          }
-          stats.rejected = rejectedResult.rejected;
-
-          db.all(`SELECT type, COUNT(*) as count FROM entries GROUP BY type`, [], (err, typeResult) => {
-            if (err) {
-              return res.status(500).json({ error: '获取统计数据失败' });
-            }
-            stats.byType = typeResult.reduce((acc, item) => {
-              acc[item.type] = item.count;
-              return acc;
-            }, {});
-
-            db.all(`SELECT 
-                      strftime('%Y-%m', created_at) as month,
-                      COUNT(*) as count
-                    FROM entries
-                    GROUP BY strftime('%Y-%m', created_at)
-                    ORDER BY month DESC
-                    LIMIT 12`, [], (err, monthlyResult) => {
-              if (err) {
-                return res.status(500).json({ error: '获取统计数据失败' });
-              }
-              stats.monthly = monthlyResult;
-
-              db.all(`SELECT 
-                        u.id,
-                        u.username,
-                        COUNT(e.id) as entry_count,
-                        SUM(CASE WHEN e.status = 'approved' THEN 1 ELSE 0 END) as approved_count
-                      FROM users u
-                      LEFT JOIN entries e ON u.id = e.user_id
-                      WHERE u.role = 'collector'
-                      GROUP BY u.id
-                      ORDER BY entry_count DESC`, [], (err, userStats) => {
-                if (err) {
-                  return res.status(500).json({ error: '获取统计数据失败' });
-                }
-                stats.users = userStats;
-
-                res.json(stats);
-              });
-            });
-          });
-        });
-      });
+const queryAsync = (sql, params = []) => {
+  return new Promise((resolve, reject) => {
+    db.all(sql, params, (err, rows) => {
+      if (err) reject(err);
+      else resolve(rows);
     });
   });
+};
+
+const getAsync = (sql, params = []) => {
+  return new Promise((resolve, reject) => {
+    db.get(sql, params, (err, row) => {
+      if (err) reject(err);
+      else resolve(row);
+    });
+  });
+};
+
+router.get('/dashboard', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const stats = {};
+
+    const totalResult = await getAsync(`SELECT COUNT(*) as total FROM entries`);
+    stats.total = totalResult.total;
+
+    const pendingResult = await getAsync(`SELECT COUNT(*) as pending FROM entries WHERE status = 'pending'`);
+    stats.pending = pendingResult.pending;
+
+    const approvedResult = await getAsync(`SELECT COUNT(*) as approved FROM entries WHERE status = 'approved'`);
+    stats.approved = approvedResult.approved;
+
+    const rejectedResult = await getAsync(`SELECT COUNT(*) as rejected FROM entries WHERE status = 'rejected'`);
+    stats.rejected = rejectedResult.rejected;
+
+    const typeResult = await queryAsync(`SELECT type, COUNT(*) as count FROM entries GROUP BY type`);
+    stats.byType = typeResult.reduce((acc, item) => {
+      acc[item.type] = item.count;
+      return acc;
+    }, {});
+
+    const dailyResult = await queryAsync(`
+      SELECT 
+        strftime('%Y-%m-%d', created_at) as date,
+        COUNT(*) as count
+      FROM entries
+      WHERE date(created_at) >= date('now', '-7 days')
+      GROUP BY date(created_at)
+      ORDER BY date(created_at) ASC
+    `);
+    stats.daily = dailyResult;
+
+    const monthlyResult = await queryAsync(`
+      SELECT 
+        strftime('%Y-%m', created_at) as month,
+        COUNT(*) as count
+      FROM entries
+      GROUP BY strftime('%Y-%m', created_at)
+      ORDER BY month DESC
+      LIMIT 12
+    `);
+    stats.monthly = monthlyResult;
+
+    const userStats = await queryAsync(`
+      SELECT 
+        u.id,
+        u.username,
+        COUNT(e.id) as entry_count,
+        SUM(CASE WHEN e.status = 'approved' THEN 1 ELSE 0 END) as approved_count
+      FROM users u
+      LEFT JOIN entries e ON u.id = e.user_id
+      WHERE u.role = 'collector'
+      GROUP BY u.id
+      ORDER BY entry_count DESC
+    `);
+    stats.users = userStats;
+
+    res.json(stats);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: '获取统计数据失败' });
+  }
 });
 
-router.get('/public', (req, res) => {
-  db.all(`SELECT 
-            e.id,
-            e.type,
-            e.name,
-            e.description,
-            e.location,
-            e.latitude,
-            e.longitude,
-            e.photo_base64,
-            e.created_at,
-            u.username as author_name
-          FROM entries e
-          LEFT JOIN users u ON e.user_id = u.id
-          WHERE e.status = 'approved'
-          ORDER BY e.created_at DESC`, [], (err, entries) => {
-    if (err) {
-      return res.status(500).json({ error: '获取数据失败' });
-    }
+router.get('/public', async (req, res) => {
+  try {
+    const entries = await queryAsync(`
+      SELECT 
+        e.id,
+        e.type,
+        e.name,
+        e.description,
+        e.location,
+        e.latitude,
+        e.longitude,
+        e.photo_base64,
+        e.created_at,
+        u.username as author_name
+      FROM entries e
+      LEFT JOIN users u ON e.user_id = u.id
+      WHERE e.status = 'approved'
+      ORDER BY e.created_at DESC
+    `);
 
     const stats = {
       total: entries.length,
@@ -116,7 +126,10 @@ router.get('/public', (req, res) => {
       entries,
       stats
     });
-  });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: '获取数据失败' });
+  }
 });
 
 module.exports = router;

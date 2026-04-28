@@ -51,33 +51,153 @@
         </div>
         
         <div class="map-container">
-          <div class="map-placeholder" v-if="mapEntries.length === 0">
-            暂无带坐标的风物数据
-          </div>
-          <div v-else class="map-points" ref="mapContainer">
-            <div 
-              v-for="(entry, index) in mapEntries" 
-              :key="entry.id"
-              class="map-point"
-              :class="entry.type"
-              :style="getMapPointStyle(entry)"
-              @click="selectEntry(entry)"
-            >
-              {{ index + 1 }}
-            </div>
+          <svg 
+            v-if="mapEntries.length > 0 || entries.length > 0"
+            viewBox="0 0 800 500" 
+            style="width: 100%; height: 100%;"
+          >
+            <defs>
+              <linearGradient id="roadGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" style="stop-color:#f5f0e6;stop-opacity:1" />
+                <stop offset="100%" style="stop-color:#e8e0d0;stop-opacity:1" />
+              </linearGradient>
+              <pattern id="brickPattern" width="40" height="20" patternUnits="userSpaceOnUse">
+                <rect width="40" height="20" fill="#d4c4b0"/>
+                <rect width="20" height="10" fill="#c4b4a0"/>
+                <rect x="20" y="10" width="20" height="10" fill="#c4b4a0"/>
+              </pattern>
+            </defs>
             
-            <div 
-              v-if="selectedEntry" 
-              class="map-tooltip"
-              :style="tooltipStyle"
-            >
-              <div class="tooltip-name">{{ selectedEntry.name }}</div>
-              <div class="tooltip-type">{{ getTypeName(selectedEntry.type) }}</div>
-              <div v-if="selectedEntry.location" style="font-size: 12px; color: #666; margin-top: 5px;">
-                📍 {{ selectedEntry.location }}
-              </div>
-            </div>
+            <rect width="800" height="500" fill="#f5f0e6"/>
+            
+            <rect x="180" y="0" width="40" height="500" fill="#d4c8b8" stroke="#b8a898" stroke-width="1"/>
+            <rect x="380" y="0" width="40" height="500" fill="#d4c8b8" stroke="#b8a898" stroke-width="1"/>
+            <rect x="580" y="0" width="40" height="500" fill="#d4c8b8" stroke="#b8a898" stroke-width="1"/>
+            
+            <rect x="0" y="140" width="800" height="30" fill="#d4c8b8" stroke="#b8a898" stroke-width="1"/>
+            <rect x="0" y="330" width="800" height="30" fill="#d4c8b8" stroke="#b8a898" stroke-width="1"/>
+            
+            <rect x="0" y="0" width="180" height="140" rx="8" fill="url(#brickPattern)" stroke="#8b7355" stroke-width="2"/>
+            <text x="90" y="80" text-anchor="middle" fill="#5c4a3a" font-size="14" font-weight="bold">北闸街区</text>
+            
+            <rect x="220" y="0" width="160" height="140" rx="8" fill="url(#brickPattern)" stroke="#8b7355" stroke-width="2"/>
+            <text x="300" y="80" text-anchor="middle" fill="#5c4a3a" font-size="14" font-weight="bold">中市街区</text>
+            
+            <rect x="420" y="0" width="160" height="140" rx="8" fill="url(#brickPattern)" stroke="#8b7355" stroke-width="2"/>
+            <text x="500" y="80" text-anchor="middle" fill="#5c4a3a" font-size="14" font-weight="bold">南大街</text>
+            
+            <rect x="620" y="0" width="180" height="140" rx="8" fill="url(#brickPattern)" stroke="#8b7355" stroke-width="2"/>
+            <text x="710" y="80" text-anchor="middle" fill="#5c4a3a" font-size="14" font-weight="bold">会馆浜</text>
+            
+            <rect x="0" y="170" width="180" height="160" rx="8" fill="url(#brickPattern)" stroke="#8b7355" stroke-width="2"/>
+            <text x="90" y="255" text-anchor="middle" fill="#5c4a3a" font-size="14" font-weight="bold">西瀛里</text>
+            
+            <rect x="220" y="170" width="160" height="160" rx="8" fill="url(#brickPattern)" stroke="#8b7355" stroke-width="2"/>
+            <text x="300" y="255" text-anchor="middle" fill="#5c4a3a" font-size="14" font-weight="bold">双桂坊</text>
+            
+            <rect x="420" y="170" width="160" height="160" rx="8" fill="url(#brickPattern)" stroke="#8b7355" stroke-width="2"/>
+            <text x="500" y="255" text-anchor="middle" fill="#5c4a3a" font-size="14" font-weight="bold">青果巷</text>
+            
+            <rect x="620" y="170" width="180" height="160" rx="8" fill="url(#brickPattern)" stroke="#8b7355" stroke-width="2"/>
+            <text x="710" y="255" text-anchor="middle" fill="#5c4a3a" font-size="14" font-weight="bold">前后北岸</text>
+            
+            <rect x="0" y="360" width="180" height="140" rx="8" fill="url(#brickPattern)" stroke="#8b7355" stroke-width="2"/>
+            <text x="90" y="440" text-anchor="middle" fill="#5c4a3a" font-size="14" font-weight="bold">西仓街</text>
+            
+            <rect x="220" y="360" width="160" height="140" rx="8" fill="url(#brickPattern)" stroke="#8b7355" stroke-width="2"/>
+            <text x="300" y="440" text-anchor="middle" fill="#5c4a3a" font-size="14" font-weight="bold">篦箕巷</text>
+            
+            <rect x="420" y="360" width="160" height="140" rx="8" fill="url(#brickPattern)" stroke="#8b7355" stroke-width="2"/>
+            <text x="500" y="440" text-anchor="middle" fill="#5c4a3a" font-size="14" font-weight="bold">运河五号</text>
+            
+            <rect x="620" y="360" width="180" height="140" rx="8" fill="url(#brickPattern)" stroke="#8b7355" stroke-width="2"/>
+            <text x="710" y="440" text-anchor="middle" fill="#5c4a3a" font-size="14" font-weight="bold">三堡街</text>
+            
+            <g v-for="(entry, index) in entries" :key="entry.id">
+              <circle 
+                :cx="getEntryPosition(entry).x"
+                :cy="getEntryPosition(entry).y"
+                :r="20"
+                :fill="getEntryColor(entry.type)"
+                stroke="white"
+                stroke-width="3"
+                :class="'map-point-svg clickable'"
+                @click="selectEntry(entry)"
+              />
+              <text 
+                :x="getEntryPosition(entry).x"
+                :y="getEntryPosition(entry).y + 5"
+                text-anchor="middle"
+                fill="white"
+                font-size="14"
+                font-weight="bold"
+                class="clickable"
+                @click="selectEntry(entry)"
+              >
+                {{ index + 1 }}
+              </text>
+              <text 
+                :x="getEntryPosition(entry).x"
+                :y="getEntryPosition(entry).y - 28"
+                text-anchor="middle"
+                fill="#333"
+                font-size="11"
+                font-weight="500"
+              >
+                {{ entry.name.length > 8 ? entry.name.substring(0, 8) + '...' : entry.name }}
+              </text>
+            </g>
+            
+            <g v-if="selectedEntry">
+              <rect 
+                :x="tooltipPos.x"
+                :y="tooltipPos.y - 80"
+                width="200"
+                height="80"
+                rx="8"
+                fill="white"
+                stroke="#ddd"
+                stroke-width="1"
+              />
+              <text 
+                :x="tooltipPos.x + 100"
+                :y="tooltipPos.y - 55"
+                text-anchor="middle"
+                fill="#333"
+                font-size="14"
+                font-weight="bold"
+              >
+                {{ selectedEntry.name }}
+              </text>
+              <text 
+                :x="tooltipPos.x + 100"
+                :y="tooltipPos.y - 35"
+                text-anchor="middle"
+                :fill="getEntryColor(selectedEntry.type)"
+                font-size="12"
+              >
+                {{ getTypeName(selectedEntry.type) }}
+              </text>
+              <text 
+                v-if="selectedEntry.location"
+                :x="tooltipPos.x + 100"
+                :y="tooltipPos.y - 15"
+                text-anchor="middle"
+                fill="#666"
+                font-size="11"
+              >
+                📍 {{ selectedEntry.location.length > 15 ? selectedEntry.location.substring(0, 15) + '...' : selectedEntry.location }}
+              </text>
+            </g>
+          </svg>
+          
+          <div v-else class="map-placeholder">
+            暂无风物数据
           </div>
+        </div>
+        
+        <div v-if="entries.length > 0" style="margin-top: 15px; padding: 10px; background: #f9f9f9; border-radius: 6px; font-size: 13px; color: #666;">
+          💡 提示：点击地图上的圆点可查看风物详情，点位根据名称首字自动分布在老街街区示意图上
         </div>
       </div>
       
@@ -164,32 +284,48 @@ const stats = ref({})
 const loading = ref(true)
 const viewMode = ref('grid')
 const selectedEntry = ref(null)
-const mapContainer = ref(null)
-const tooltipStyle = ref({})
+const tooltipPos = ref({ x: 0, y: 0 })
 
 const mapEntries = computed(() => {
   return entries.value.filter(e => e.latitude && e.longitude)
 })
 
-const getMapPointStyle = (entry) => {
-  const minLat = 20, maxLat = 50, minLng = 100, maxLng = 125
-  const x = ((entry.longitude - minLng) / (maxLng - minLng)) * 90 + 5
-  const y = ((maxLat - entry.latitude) / (maxLat - minLat)) * 80 + 10
+const blockPositions = [
+  { name: '北', x: 90, y: 70 },
+  { name: '中', x: 300, y: 70 },
+  { name: '南', x: 500, y: 70 },
+  { name: '会', x: 710, y: 70 },
+  { name: '西', x: 90, y: 250 },
+  { name: '双', x: 300, y: 250 },
+  { name: '青', x: 500, y: 250 },
+  { name: '前', x: 710, y: 250 },
+  { name: '仓', x: 90, y: 430 },
+  { name: '篦', x: 300, y: 430 },
+  { name: '运', x: 500, y: 430 },
+  { name: '三', x: 710, y: 430 },
+]
+
+const getEntryPosition = (entry) => {
+  const nameChar = entry.name.charAt(0)
+  const hash = nameChar.charCodeAt(0) % 12
+  const basePos = blockPositions[hash]
   
-  let style = {
-    left: `${x}%`,
-    top: `${y}%`
+  const offsetX = (entry.id % 3 - 1) * 25 + (Math.random() - 0.5) * 10
+  const offsetY = ((entry.id + 1) % 3 - 1) * 20 + (Math.random() - 0.5) * 10
+  
+  return {
+    x: basePos.x + offsetX,
+    y: basePos.y + offsetY
   }
-  
-  if (selectedEntry.value && selectedEntry.value.id === entry.id) {
-    tooltipStyle.value = {
-      left: `${x}%`,
-      top: `calc(${y}% - 80px)`,
-      transform: 'translateX(-50%)'
-    }
+}
+
+const getEntryColor = (type) => {
+  const colors = {
+    craft: '#f45c43',
+    shop: '#38ef7d',
+    building: '#667eea'
   }
-  
-  return style
+  return colors[type] || '#666'
 }
 
 const selectEntry = (entry) => {
@@ -197,6 +333,8 @@ const selectEntry = (entry) => {
     selectedEntry.value = null
   } else {
     selectedEntry.value = entry
+    const pos = getEntryPosition(entry)
+    tooltipPos.value = pos
   }
 }
 
@@ -235,3 +373,17 @@ onMounted(() => {
   loadData()
 })
 </script>
+
+<style scoped>
+.clickable {
+  cursor: pointer;
+}
+
+.map-point-svg {
+  transition: r 0.2s;
+}
+
+.map-point-svg:hover {
+  r: 24;
+}
+</style>

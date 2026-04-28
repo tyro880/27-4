@@ -54,27 +54,86 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="entry in entries" :key="entry.id">
-            <td>{{ entry.id }}</td>
-            <td>{{ entry.name }}</td>
-            <td>
-              <span :class="['type-badge', 'type-' + entry.type]">
-                {{ getTypeName(entry.type) }}
-              </span>
-            </td>
-            <td>
-              <span :class="['status-badge', 'status-' + entry.status]">
-                {{ getStatusName(entry.status) }}
-              </span>
-            </td>
-            <td>{{ entry.author_name }}</td>
-            <td>{{ formatDate(entry.created_at) }}</td>
-            <td>
-              <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 14px;" @click="goToDetail(entry.id)">
-                查看详情
-              </button>
-            </td>
-          </tr>
+          <template v-for="entry in entries" :key="entry.id">
+            <tr :class="{ 'review-row': expandedRow === entry.id }">
+              <td>{{ entry.id }}</td>
+              <td>{{ entry.name }}</td>
+              <td>
+                <span :class="['type-badge', 'type-' + entry.type]">
+                  {{ getTypeName(entry.type) }}
+                </span>
+              </td>
+              <td>
+                <span :class="['status-badge', 'status-' + entry.status]">
+                  {{ getStatusName(entry.status) }}
+                </span>
+              </td>
+              <td>{{ entry.author_name }}</td>
+              <td>{{ formatDate(entry.created_at) }}</td>
+              <td>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                  <button 
+                    class="btn btn-secondary" 
+                    style="padding: 6px 12px; font-size: 14px;" 
+                    @click="goToDetail(entry.id)"
+                  >
+                    详情
+                  </button>
+                  
+                  <template v-if="entry.status === 'pending'">
+                    <button 
+                      class="btn btn-success" 
+                      style="padding: 6px 12px; font-size: 14px;" 
+                      @click="quickApprove(entry.id)"
+                    >
+                      通过
+                    </button>
+                    <button 
+                      class="btn btn-danger" 
+                      style="padding: 6px 12px; font-size: 14px;" 
+                      @click="toggleRejectPanel(entry.id)"
+                    >
+                      驳回
+                    </button>
+                  </template>
+                </div>
+              </td>
+            </tr>
+            
+            <tr v-if="expandedRow === entry.id" class="review-expand-row">
+              <td colspan="7">
+                <div class="review-panel">
+                  <div style="display: flex; align-items: flex-start; gap: 15px;">
+                    <div style="flex: 1;">
+                      <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #555;">驳回理由</label>
+                      <textarea 
+                        v-model="reviewComment"
+                        placeholder="请输入驳回理由（可选）"
+                        style="width: 100%; min-height: 80px; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; resize: vertical;"
+                      ></textarea>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                      <button 
+                        class="btn btn-danger" 
+                        style="padding: 8px 20px;"
+                        @click="confirmReject(entry.id)"
+                        :disabled="rejecting"
+                      >
+                        {{ rejecting ? '提交中...' : '确定驳回' }}
+                      </button>
+                      <button 
+                        class="btn btn-secondary" 
+                        style="padding: 8px 20px;"
+                        @click="cancelReject"
+                      >
+                        取消
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          </template>
         </tbody>
       </table>
       
@@ -99,6 +158,9 @@ const page = ref(1)
 const limit = 10
 const totalPages = ref(1)
 const pagination = ref({ total: 0 })
+const expandedRow = ref(null)
+const reviewComment = ref('')
+const rejecting = ref(false)
 
 const filters = ref({
   status: '',
@@ -127,11 +189,54 @@ const loadEntries = async () => {
 
 const handleFilterChange = () => {
   page.value = 1
+  expandedRow.value = null
   loadEntries()
 }
 
 const goToDetail = (id) => {
   router.push(`/admin/entries/${id}`)
+}
+
+const quickApprove = async (id) => {
+  if (!confirm('确定要通过审核吗？')) return
+  
+  try {
+    await adminApi.review(id, { status: 'approved', review_comment: '' })
+    loadEntries()
+  } catch (err) {
+    alert(err.response?.data?.error || '操作失败')
+  }
+}
+
+const toggleRejectPanel = (id) => {
+  if (expandedRow.value === id) {
+    expandedRow.value = null
+  } else {
+    expandedRow.value = id
+    reviewComment.value = ''
+  }
+}
+
+const cancelReject = () => {
+  expandedRow.value = null
+  reviewComment.value = ''
+}
+
+const confirmReject = async (id) => {
+  rejecting.value = true
+  try {
+    await adminApi.review(id, { 
+      status: 'rejected', 
+      review_comment: reviewComment.value 
+    })
+    expandedRow.value = null
+    reviewComment.value = ''
+    loadEntries()
+  } catch (err) {
+    alert(err.response?.data?.error || '操作失败')
+  } finally {
+    rejecting.value = false
+  }
 }
 
 const getTypeName = (type) => {
@@ -164,3 +269,22 @@ onMounted(() => {
   loadEntries()
 })
 </script>
+
+<style scoped>
+.review-row {
+  background: #fff8e6;
+}
+
+.review-expand-row {
+  background: #fffbf0;
+}
+
+.review-expand-row td {
+  padding: 0;
+}
+
+.review-panel {
+  padding: 20px;
+  border-top: 1px dashed #f5c842;
+}
+</style>
